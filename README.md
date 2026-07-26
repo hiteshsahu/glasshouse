@@ -1,6 +1,7 @@
-# lighter 🧨
+# Glass House ☸️
 
-> Starter Template for personal git projects
+> Glasshouse demonstrates how production LLM inference works on Kubernetes, separating the request-serving path from the control plane while clearly distinguishing which components are measured on real hardware, which are simulated, and which are presented as design proposals.
+
 > ![](./docs/img/infographics/cover.jpg)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
