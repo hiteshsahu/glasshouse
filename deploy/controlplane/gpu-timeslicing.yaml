@@ -1,0 +1,21 @@
+# GPU sharing via time-slicing (GPU Operator). A10G/T4 do NOT support MIG, so
+# time-slicing is the honest sharing story on this hardware (no isolation —
+# dev/bursty). MIG is a design-tier proposal (needs A100/H100). DRA is the
+# forward path.
+#
+# After applying, patch the ClusterPolicy to use this config:
+#   kubectl patch clusterpolicy cluster-policy -n gpu-operator --type merge \
+#     -p '{"spec":{"devicePlugin":{"config":{"name":"time-slicing-config","default":"a10g"}}}}'
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: time-slicing-config
+  namespace: gpu-operator
+data:
+  a10g: |
+    version: v1
+    sharing:
+      timeSlicing:
+        resources:
+          - name: nvidia.com/gpu
+            replicas: 4        # advertise 1 physical GPU as 4 schedulable slices

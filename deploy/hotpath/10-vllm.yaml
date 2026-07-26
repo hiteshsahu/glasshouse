@@ -1,0 +1,56 @@
+# Two vLLM replicas — the model servers the InferencePool selects.
+# Prefix caching is what makes KV-cache-aware routing pay off.
+#
+# NOTE: KServe's LLMInferenceService (serving.kserve.io, v0.19) can manage this
+# with autoscaling + canary. A plain Deployment is used here so every field is
+# verifiable and the stack runs without the full KServe control plane. Swap in
+# an LLMInferenceService once the managed path is wired.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-glasshouse
+  namespace: glasshouse
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vllm-glasshouse
+  template:
+    metadata:
+      labels:
+        app: vllm-glasshouse          # InferencePool selects on this label
+    spec:
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.26.0   # pin; verify before publish
+          args:
+            - "--model"
+            - "Qwen/Qwen2.5-1.5B-Instruct"   # small: leave HBM for KV cache
+            - "--enable-prefix-caching"
+            - "--gpu-memory-utilization"
+            - "0.90"
+            - "--port"
+            - "8000"
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              nvidia.com/gpu: 1            # a full GPU, or a time-slice (see control plane)
+          env:
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hf-token
+                  key: token
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-glasshouse-rr              # plain round-robin Service = the baseline
+  namespace: glasshouse
+spec:
+  selector:
+    app: vllm-glasshouse
+  ports:
+    - port: 80
+      targetPort: 8000

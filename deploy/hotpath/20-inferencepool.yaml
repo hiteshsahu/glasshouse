@@ -1,0 +1,24 @@
+# GIE InferencePool (graduated to v1) + Endpoint Picker reference.
+# The EPP scores replicas on KV-cache prefix match, queue depth and KV
+# utilization. Install the EPP via the IGW helm chart (recommended):
+#
+#   helm install glasshouse-pool \
+#     --set inferencePool.modelServers.matchLabels.app=vllm-glasshouse \
+#     --version v1.5.0 \
+#     oci://registry.k8s.io/gateway-api-inference-extension/charts/inferencepool
+#
+# The manifest below is the equivalent declarative form.
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: glasshouse-pool
+  namespace: glasshouse
+spec:
+  targetPorts:
+    - number: 8000
+  selector:
+    app: vllm-glasshouse
+  extensionRef:
+    name: glasshouse-pool-epp          # EPP Service (created by the helm chart)
+    port: 9002
+  failureMode: FailOpen

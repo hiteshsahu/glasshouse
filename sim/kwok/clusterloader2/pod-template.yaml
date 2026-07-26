@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  generateName: {{.Name}}-
+  labels:
+    app: glasshouse-sim-load
+spec:
+  tolerations:
+    - key: kwok.x-k8s.io/node
+      operator: Exists
+      effect: NoSchedule
+  nodeSelector:
+    type: kwok
+  containers:
+    - name: pause
+      image: fake-pause
+      resources:
+        requests: { nvidia.com/gpu: "1" }
+        limits: { nvidia.com/gpu: "1" }

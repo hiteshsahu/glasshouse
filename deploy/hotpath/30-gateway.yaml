@@ -1,0 +1,32 @@
+# L7 Gateway (Envoy Gateway shown; Istio >=1.28 or kgateway also implement
+# InferencePool v1). The HTTPRoute sends /v1 traffic to the InferencePool, so the
+# EPP — not the Gateway's default LB — chooses the endpoint.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: glasshouse-igw
+  namespace: glasshouse
+spec:
+  gatewayClassName: envoy
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: glasshouse-route
+  namespace: glasshouse
+spec:
+  parentRefs:
+    - name: glasshouse-igw
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: glasshouse-pool

@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go version *)",
+      "Bash(go build *)",
+      "Bash(go vet *)",
+      "Bash(make experiment *)",
+      "Bash(GLASSHOUSE_ADDR=:18099 timeout 2 go run ./cmd/bff)",
+      "Bash(curl -s localhost:18099/healthz)",
+      "Bash(wait)",
+      "Bash(python3 -c ' *)",
+      "Bash(kwokctl create *)",
+      "Bash(kubectl --context kwok-glasshouse-sim get nodes)",
+      "Bash(kwokctl --name glasshouse-sim kubectl apply -f sim/kwok/nodes.yaml)",
+      "Bash(kwokctl --name glasshouse-sim kubectl get nodes -o wide)",
+      "Bash(kwokctl --name glasshouse-sim --help)",
+      "Bash(kwokctl --name glasshouse-sim scale --help)",
+      "Bash(kwokctl --name glasshouse-sim get components)",
+      "Bash(kwokctl --name glasshouse-sim scale node kwok-gpu-node-0 --replicas 5 --dry-run)",
+      "Bash(kwokctl --name glasshouse-sim kubectl get nodes)",
+      "Bash(kwokctl --name glasshouse-sim get kubeconfig)",
+      "Read(//tmp/**)",
+      "Bash(chmod +x sim/kwok/gen-nodes.sh)",
+      "Bash(export KUBECONFIG=/tmp/kwok-glasshouse-sim.kubeconfig)",
+      "Bash(./sim/kwok/gen-nodes.sh 200 8)",
+      "Bash(kubectl apply *)",
+      "Bash(kubectl get *)",
+      "Bash(chmod +x sim/kwok/measure.sh sim/kwok/gen-workload.sh)",
+      "Bash(./sim/kwok/measure.sh 500 glasshouse-sim)",
+      "Bash(pkill -f \"measure.sh 500\")",
+      "Bash(pkill -f \"gen-workload.sh 500\")",
+      "Bash(unset KUBECONFIG)",
+      "Bash(kwokctl delete *)",
+      "Bash(make sim-down *)"
+    ],
+    "additionalDirectories": [
+      "/private/tmp"
+    ]
+  }
+}

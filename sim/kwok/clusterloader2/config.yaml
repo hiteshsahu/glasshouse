@@ -1,0 +1,65 @@
+# ClusterLoader2 config for the Glasshouse control-plane scale sim — the
+# fuller measurement set (API call latency percentiles, pod startup latency,
+# scheduler-specific metrics) once you have CL2 built (`go build` from
+# k8s.io/perf-tests/clusterloader2). 📄 design — argued, not run: this repo
+# ships sim/kwok/measure.sh as the ✅ dependency-free harness that actually
+# ran (see ../README.md for its measured numbers); this config gives the
+# real thing when you have CL2 available.
+#
+# Usage (from this directory, against a running KWOK cluster):
+#   clusterloader2 --provider=kwok --kubeconfig=$KUBECONFIG \
+#     --testconfig=config.yaml --report-dir=./report --v=2
+
+name: glasshouse-kwok-scale
+
+namespace:
+  number: 1
+  prefix: glasshouse-sim
+
+tuningSets:
+  - name: UniformQPS
+    qpsLoad:
+      qps: 20
+
+steps:
+  - name: Start measurements
+    measurements:
+      - Identifier: APIResponsiveness
+        Method: APIResponsivenessPrometheus
+        Params:
+          action: start
+      - Identifier: PodStartupLatency
+        Method: PodStartupLatency
+        Params:
+          action: start
+          labelSelector: app = glasshouse-sim-load
+
+  - name: Create GPU-requesting load
+    phases:
+      - namespaceRange:
+          min: 1
+          max: 1
+        replicasPerNamespace: {{.REPLICAS | default 500}}
+        tuningSet: UniformQPS
+        objectBundle:
+          - basename: glasshouse-sim-load
+            objectTemplatePath: pod-template.yaml
+
+  - name: Wait for load to schedule
+    measurements:
+      - Identifier: WaitForRunningPods
+        Method: WaitForRunningPods
+        Params:
+          desiredPodCount: {{.REPLICAS | default 500}}
+          timeout: 5m
+
+  - name: Collect measurements
+    measurements:
+      - Identifier: APIResponsiveness
+        Method: APIResponsivenessPrometheus
+        Params:
+          action: gather
+      - Identifier: PodStartupLatency
+        Method: PodStartupLatency
+        Params:
+          action: gather

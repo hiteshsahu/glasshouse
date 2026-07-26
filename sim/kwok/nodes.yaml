@@ -1,0 +1,29 @@
+# Virtual GPU nodes for KWOK. Scale `count` via a generator or kubectl scale.
+# Each advertises GPUs so the scheduler treats them as real capacity.
+apiVersion: v1
+kind: Node
+metadata:
+  name: kwok-gpu-node-0
+  labels:
+    type: kwok
+    nvidia.com/gpu.product: NVIDIA-A10G
+  annotations:
+    kwok.x-k8s.io/node: fake
+spec:
+  taints:
+    - key: kwok.x-k8s.io/node
+      value: fake
+      effect: NoSchedule
+status:
+  allocatable:
+    cpu: "32"
+    memory: 128Gi
+    pods: "110"
+    nvidia.com/gpu: "8"
+  capacity:
+    cpu: "32"
+    memory: 128Gi
+    pods: "110"
+    nvidia.com/gpu: "8"
+  nodeInfo:
+    kubeletVersion: fake

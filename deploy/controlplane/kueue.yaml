@@ -1,0 +1,36 @@
+# Kueue (v0.18.x) — control plane. Gates whether serving pods get GPUs against a
+# quota. NOT in the request path. ResourceFlavor -> ClusterQueue -> LocalQueue.
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: ResourceFlavor
+metadata:
+  name: gpu-a10g
+spec:
+  nodeLabels:
+    nvidia.com/gpu.product: NVIDIA-A10G     # match your node label; T4/H100 differ
+---
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: ClusterQueue
+metadata:
+  name: glasshouse-cq
+spec:
+  namespaceSelector: {}                     # all namespaces may submit
+  cohort: glasshouse                        # cohort enables borrowing between queues
+  resourceGroups:
+    - coveredResources: ["nvidia.com/gpu", "cpu", "memory"]
+      flavors:
+        - name: gpu-a10g
+          resources:
+            - name: "nvidia.com/gpu"
+              nominalQuota: 1               # single-GPU node reality
+            - name: "cpu"
+              nominalQuota: "4"
+            - name: "memory"
+              nominalQuota: 16Gi
+---
+apiVersion: kueue.x-k8s.io/v1beta1
+kind: LocalQueue
+metadata:
+  name: glasshouse-lq
+  namespace: glasshouse
+spec:
+  clusterQueue: glasshouse-cq
