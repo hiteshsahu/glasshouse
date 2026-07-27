@@ -4,16 +4,17 @@
 # for the fuller measurement set) — it's a dependency-free harness that only
 # needs kubectl, for when CL2 isn't installed. 🧪 modeled numbers either way.
 #
-# Usage: KUBECONFIG=<path> measure.sh <replicas> [cluster-name]
+# Usage: KUBECONFIG=<path> measure.sh <replicas> [gpus-per-pod] [cluster-name]
 set -euo pipefail
 
-REPLICAS="${1:?usage: measure.sh <replicas> [cluster-name]}"
-CLUSTER="${2:-glasshouse-sim}"
+REPLICAS="${1:?usage: measure.sh <replicas> [gpus-per-pod] [cluster-name]}"
+GPUS="${2:-1}"
+CLUSTER="${3:-glasshouse-sim}"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-echo ">> applying Deployment with $REPLICAS replicas"
+echo ">> applying Deployment with $REPLICAS replicas requesting $GPUS GPU(s) each"
 start=$(date +%s.%N)
-"$DIR/gen-workload.sh" "$REPLICAS" | kubectl apply -f - >/dev/null
+"$DIR/gen-workload.sh" "$REPLICAS" "$GPUS" | kubectl apply -f - >/dev/null
 
 echo ">> waiting for all replicas to report PodScheduled"
 while true; do

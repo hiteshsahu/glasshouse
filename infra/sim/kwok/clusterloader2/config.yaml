@@ -2,7 +2,7 @@
 # fuller measurement set (API call latency percentiles, pod startup latency,
 # scheduler-specific metrics) once you have CL2 built (`go build` from
 # k8s.io/perf-tests/clusterloader2). 📄 design — argued, not run: this repo
-# ships sim/kwok/measure.sh as the ✅ dependency-free harness that actually
+# ships infra/sim/kwok/measure.sh as the ✅ dependency-free harness that actually
 # ran (see ../README.md for its measured numbers); this config gives the
 # real thing when you have CL2 available.
 #

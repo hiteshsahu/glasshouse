@@ -4,10 +4,11 @@
 # into `kubectl apply -f -`. kwok fakes the kubelet, so pods go straight to
 # Running once scheduled — no image is ever pulled.
 #
-# Usage: gen-workload.sh <replicas>
+# Usage: gen-workload.sh <replicas> [gpus-per-pod]
 set -euo pipefail
 
-REPLICAS="${1:?usage: gen-workload.sh <replicas>}"
+REPLICAS="${1:?usage: gen-workload.sh <replicas> [gpus-per-pod]}"
+GPUS="${2:-1}"
 
 cat <<EOF
 apiVersion: apps/v1
@@ -33,6 +34,6 @@ spec:
         - name: pause
           image: fake-pause
           resources:
-            requests: { nvidia.com/gpu: "1" }
-            limits: { nvidia.com/gpu: "1" }
+            requests: { nvidia.com/gpu: "$GPUS" }
+            limits: { nvidia.com/gpu: "$GPUS" }
 EOF
