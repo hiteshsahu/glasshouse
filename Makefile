@@ -1,9 +1,10 @@
-.PHONY: build vet experiment bff clean deploy-hotpath deploy-controlplane sim-up sim-load sim-down
+.PHONY: build vet experiment bff docs clean deploy-hotpath deploy-controlplane sim-up sim-load sim-down
 
 KWOK_CLUSTER ?= glasshouse-sim
 KWOK_NODES ?= 200
 KWOK_GPUS_PER_NODE ?= 8
 KWOK_PODS ?= 500
+KWOK_GPUS_PER_POD ?= 1
 KWOK_KUBECONFIG ?= /tmp/$(KWOK_CLUSTER).kubeconfig
 
 build:
@@ -23,25 +24,31 @@ experiment:
 	  kill `cat /tmp/gh-a.pid` `cat /tmp/gh-b.pid` 2>/dev/null || true
 
 bff:
-	GLASSHOUSE_ADDR=:8080 go run ./cmd/bff
+	GLASSHOUSE_ADDR=:8080 go run ./backend/bff
+
+# Regenerate backend/bff/docs/{swagger.json,swagger.yaml} from the @-annotations
+# in backend/bff/main.go. Run after changing a route or its annotations — the
+# spec is generated, not hand-maintained. Requires: go install github.com/swaggo/swag/cmd/swag@latest
+docs:
+	swag init -d backend/bff -g main.go -o backend/bff/docs --outputTypes json,yaml -q
 
 deploy-controlplane:
-	kubectl apply -f deploy/controlplane/kueue.yaml
-	kubectl apply -f deploy/controlplane/gpu-timeslicing.yaml
+	kubectl apply -f infra/deploy/controlplane/kueue.yaml
+	kubectl apply -f infra/deploy/controlplane/gpu-timeslicing.yaml
 
 deploy-hotpath:
-	kubectl apply -f deploy/hotpath/
+	kubectl apply -f infra/deploy/hotpath/
 
 
-# 🧪 KWOK control-plane scale sim (no GPU, no cloud spend). See sim/kwok/README.md.
+# 🧪 KWOK control-plane scale sim (no GPU, no cloud spend). See infra/sim/kwok/README.md.
 sim-up:
 	kwokctl create cluster --name $(KWOK_CLUSTER) --runtime binary
 	kwokctl --name $(KWOK_CLUSTER) get kubeconfig > $(KWOK_KUBECONFIG)
-	KUBECONFIG=$(KWOK_KUBECONFIG) ./sim/kwok/gen-nodes.sh $(KWOK_NODES) $(KWOK_GPUS_PER_NODE) | \
+	KUBECONFIG=$(KWOK_KUBECONFIG) ./infra/sim/kwok/gen-nodes.sh $(KWOK_NODES) $(KWOK_GPUS_PER_NODE) | \
 	  KUBECONFIG=$(KWOK_KUBECONFIG) kubectl apply -f -
 
 sim-load:
-	KUBECONFIG=$(KWOK_KUBECONFIG) ./sim/kwok/measure.sh $(KWOK_PODS) $(KWOK_CLUSTER)
+	KUBECONFIG=$(KWOK_KUBECONFIG) ./infra/sim/kwok/measure.sh $(KWOK_PODS) $(KWOK_GPUS_PER_POD) $(KWOK_CLUSTER)
 
 sim-down:
 	kwokctl delete cluster --name $(KWOK_CLUSTER)
