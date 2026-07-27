@@ -1,10 +1,14 @@
-# terraform/
+## terraform
 
 Provisions the single real GPU node described in [docs/SPEC.md](../docs/SPEC.md)'s
 hardware profile: an AWS `g4dn.xlarge` Spot instance (NVIDIA T4 16GB), Ubuntu
-24.04 — the bare instance only. Configuring what runs on it (NVIDIA driver,
+24.04 — the bare instance only. 
+
+Configuring what runs on it (NVIDIA driver,
 CUDA, k3s) is [ansible/](../ansible/)'s job, run as a separate step after
-this. That split exists on purpose: Ansible handles the reboot the driver
+this.
+
+That split exists on purpose: Ansible handles the reboot the driver
 needs and is idempotent/re-runnable in a way embedding it all in `user_data`
 wasn't.
 
@@ -15,12 +19,13 @@ wasn't.
 
 ## Evidence tier — read before applying
 
-| Piece | Tier | What that means |
-|---|---|---|
-| HCL itself (`main.tf`, `variables.tf`, `outputs.tf`, `modules/`) | ✅ | `terraform fmt` and `terraform validate` both pass against the real `hashicorp/aws` provider schema — see below. |
-| Actual `apply` against real AWS | 📄 | **Not run.** Applying costs real money and needs your AWS credentials — neither is something to do without you explicitly asking. |
+| Piece                                                            | Tier | What that means                                                                                                                   |
+|------------------------------------------------------------------|------|-----------------------------------------------------------------------------------------------------------------------------------|
+| HCL itself (`main.tf`, `variables.tf`, `outputs.tf`, `modules/`) | ✅    | `terraform fmt` and `terraform validate` both pass against the real `hashicorp/aws` provider schema — see below.                  |
+| Actual `apply` against real AWS                                  | 📄   | **Not run.** Applying costs real money and needs your AWS credentials — neither is something to do without you explicitly asking. |
 
 What was actually verified, this session:
+
 ```bash
 terraform init -backend=false   # downloads the aws provider — succeeded
 terraform validate               # schema/type-checked against the real provider — succeeded
@@ -71,6 +76,7 @@ Then hand off to Ansible for everything that runs on the node — see
 ```bash
 terraform destroy
 ```
+
 This is a Spot instance with no data you'd want to keep — destroy freely
 between sessions to stop paying for it.
 
