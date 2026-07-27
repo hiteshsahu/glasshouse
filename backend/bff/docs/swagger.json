@@ -1,0 +1,121 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "description": "Thin proxy between the UI and the Inference Gateway. Does no model work itself.",
+        "title": "Glasshouse Chat BFF",
+        "contact": {},
+        "version": "1.0"
+    },
+    "host": "localhost:8080",
+    "basePath": "/",
+    "paths": {
+        "/healthz": {
+            "get": {
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "health"
+                ],
+                "summary": "Liveness check",
+                "responses": {
+                    "200": {
+                        "description": "ok",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/chat/completions": {
+            "post": {
+                "description": "Forwards the request body as-is to GLASSHOUSE_UPSTREAM, tagging it with\nX-Glasshouse-Priority (default \"standard\") and X-Glasshouse-Source: bff.\nThe upstream status code and SSE body are streamed back unbuffered.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "chat"
+                ],
+                "summary": "OpenAI-compatible chat completion, proxied and streamed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "default": "standard",
+                        "description": "Routing priority hint",
+                        "name": "X-Glasshouse-Priority",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Chat completion request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/main.ChatCompletionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "text/event-stream, proxied verbatim from upstream",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "405": {
+                        "description": "method not allowed",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "502": {
+                        "description": "bad gateway",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "main.ChatCompletionMessage": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "system",
+                        "user",
+                        "assistant"
+                    ]
+                }
+            }
+        },
+        "main.ChatCompletionRequest": {
+            "type": "object",
+            "properties": {
+                "messages": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/main.ChatCompletionMessage"
+                    }
+                },
+                "model": {
+                    "type": "string",
+                    "example": "glasshouse"
+                },
+                "stream": {
+                    "type": "boolean"
+                }
+            }
+        }
+    }
+}

@@ -3,7 +3,7 @@
 Two planes: the **hot path** (per-request, per-token — must be fast) and the
 **control plane** (decides whether pods get GPUs and how many replicas exist —
 never touches an individual request). Every node below carries its evidence
-tier from [SPEC.md](../SPEC.md): ✅ real (measured on the single-GPU node),
+tier from [SPEC.md](SPEC.md): ✅ real (measured on the single-GPU node),
 🧪 simulated (KWOK), 📄 design (argued, not benchmarked).
 
 ## Request hot path
@@ -11,7 +11,7 @@ tier from [SPEC.md](../SPEC.md): ✅ real (measured on the single-GPU node),
 ```mermaid
 flowchart TD
     UI["React UI<br/>📄 design"] -->|"POST /v1/chat/completions<br/>(SSE)"| BFF
-    BFF["Chat BFF (Go)<br/>cmd/bff · ✅"] -->|"proxies, tags<br/>X-Glasshouse-*"| GW
+    BFF["Chat BFF (Go)<br/>backend/bff · ✅"] -->|"proxies, tags<br/>X-Glasshouse-*"| GW
 
     GW["Envoy Gateway<br/>Gateway API · ✅"] -->|"ext-proc"| EPP
 
@@ -38,10 +38,10 @@ prefill on the shared segment. Measured effect:
 [experiments/prefix-routing/](../experiments/prefix-routing/).
 
 **KServe + llm-d** (✅ single-node / 📄 disaggregated) sit between the
-InferencePool and the raw `vllm/vllm-openai` containers in `deploy/hotpath/` —
+InferencePool and the raw `vllm/vllm-openai` containers in `infra/deploy/hotpath/` —
 owning lifecycle, autoscaling, scale-to-zero, and canary, and (at scale)
 disaggregated prefill/decode via NIXL. The Deployment in
-`deploy/hotpath/10-vllm.yaml` is the verifiable stand-in used here; swap in an
+`infra/deploy/hotpath/10-vllm.yaml` is the verifiable stand-in used here; swap in an
 `LLMInferenceService` once the managed path is wired.
 
 ## Control plane (off the hot path)
@@ -74,14 +74,14 @@ this kind of stack — they never share a code path here.
 
 ```mermaid
 flowchart TD
-    KWOK["kwokctl binary runtime<br/>🧪"] --> Nodes["N virtual GPU nodes<br/>sim/kwok/gen-nodes.sh"]
+    KWOK["kwokctl binary runtime<br/>🧪"] --> Nodes["N virtual GPU nodes<br/>infra/sim/kwok/gen-nodes.sh"]
     Nodes --> Sched["real kube-scheduler<br/>+ real apiserver"]
-    Load["GPU-requesting pods<br/>sim/kwok/gen-workload.sh"] --> Sched
-    Sched --> Metrics["pods/s, apiserver RSS<br/>sim/kwok/measure.sh · ✅ harness<br/>(numbers themselves are 🧪 modeled)"]
+    Load["GPU-requesting pods<br/>infra/sim/kwok/gen-workload.sh"] --> Sched
+    Sched --> Metrics["pods/s, apiserver RSS<br/>infra/sim/kwok/measure.sh · ✅ harness<br/>(numbers themselves are 🧪 modeled)"]
 ```
 
 The scheduler and apiserver are real; only the nodes and kubelets are faked.
-See [sim/kwok/README.md](../sim/kwok/README.md) for the measured run and its
+See [infra/sim/kwok/README.md](../infra/sim/kwok/README.md) for the measured run and its
 caveats — including the `pods:` allocatable gotcha that silently stalls every
 pod at `Pending` if you miss it.
 

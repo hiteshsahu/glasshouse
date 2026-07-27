@@ -1,0 +1,84 @@
+basePath: /
+definitions:
+  main.ChatCompletionMessage:
+    properties:
+      content:
+        type: string
+      role:
+        enum:
+        - system
+        - user
+        - assistant
+        type: string
+    type: object
+  main.ChatCompletionRequest:
+    properties:
+      messages:
+        items:
+          $ref: '#/definitions/main.ChatCompletionMessage'
+        type: array
+      model:
+        example: glasshouse
+        type: string
+      stream:
+        type: boolean
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: Thin proxy between the UI and the Inference Gateway. Does no model
+    work itself.
+  title: Glasshouse Chat BFF
+  version: "1.0"
+paths:
+  /healthz:
+    get:
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: ok
+          schema:
+            type: string
+      summary: Liveness check
+      tags:
+      - health
+  /v1/chat/completions:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Forwards the request body as-is to GLASSHOUSE_UPSTREAM, tagging it with
+        X-Glasshouse-Priority (default "standard") and X-Glasshouse-Source: bff.
+        The upstream status code and SSE body are streamed back unbuffered.
+      parameters:
+      - default: standard
+        description: Routing priority hint
+        in: header
+        name: X-Glasshouse-Priority
+        type: string
+      - description: Chat completion request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/main.ChatCompletionRequest'
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: text/event-stream, proxied verbatim from upstream
+          schema:
+            type: string
+        "405":
+          description: method not allowed
+          schema:
+            type: string
+        "502":
+          description: bad gateway
+          schema:
+            type: string
+      summary: OpenAI-compatible chat completion, proxied and streamed
+      tags:
+      - chat
+swagger: "2.0"
