@@ -1,12 +1,45 @@
-# Glass House ☸️
+## Glass House ☸️
 
 > Glasshouse demonstrates how production LLM inference works on Kubernetes,
-> separating the request-serving path from the control plane while clearly
-> distinguishing which components are measured on real hardware (✅), which are
-> simulated (🧪), and which are design proposals (📄).
+> separating the request-serving path from the control plane.
 
-See **[docs/SPEC.md](docs/SPEC.md)** for the versioned component/hardware matrix and
-**[docs/architecture.md](docs/architecture.md)** for the hot-path / control-plane diagrams.
+![](./docs/img/screenshot/cover.png)
+
+## How it works
+
+Two planes, kept deliberately separate. The **hot path** (solid arrows) serves
+one request. The **cntrol plane** (dashed arrows) decides, ahead of any
+request, whether a pod gets a GPU at all — it never routes traffic itself.
+Full breakdown, per-component evidence tiers, and two more detailed diagrams:
+[docs/architecture.md](docs/architecture.md).
+
+```mermaid
+flowchart TD
+    UI["React UI<br/>📄 design"] --> BFF["Chat BFF (Go)<br/>✅"]
+    BFF --> GW["Envoy Gateway<br/>✅"]
+    GW --> EPP["GIE Endpoint Picker<br/>✅<br/>scores: KV-prefix · queue depth · KV util"]
+    KV[("Redis<br/>KV-cache indexer<br/>✅")] -.-> EPP
+    EPP --> R1["vLLM replica A<br/>✅"]
+    EPP --> R2["vLLM replica B<br/>✅"]
+    R1 --> GPU[("GPU HBM<br/>paged KV cache<br/>✅")]
+    R2 --> GPU
+
+    CQ["Kueue<br/>ClusterQueue quota<br/>✅"] -.admits.-> R1
+    CQ -.admits.-> R2
+    OP["GPU Operator<br/>time-slicing · ✅"] -.enables.-> GPU
+    HPA["Autoscaler<br/>✅<br/>KV-util / queue depth,<br/>never CPU"] -.scales.-> R1
+    HPA -.scales.-> R2
+
+    linkStyle 0,1,2,4,5,6,7 stroke:#4a9,stroke-width:2px
+    linkStyle 3,8,9,10,11 stroke:#999,stroke-width:1px,stroke-dasharray: 4 3
+```
+
+
+See
+- **[docs/SPEC.md](docs/SPEC.md)** for the versioned component/hardware matrix and
+- **[docs/architecture.md](docs/architecture.md)** for the hot-path / control-plane diagrams.
+
+---
 
 ## ⚡ Quickstart
 
@@ -20,8 +53,8 @@ See **[docs/SPEC.md](docs/SPEC.md)** for the versioned component/hardware matrix
 ./go check_tools               
 ```
 
-check_tools will check: 
-- Go 1.22+ (backend), 
+check_tools will check:
+- Go 1.22+ (backend),
 - `kubectl`: control-plane real
 - `kwokctl`: control plane simulation
 -  Node/npm (frontend — not yet in the repo).
@@ -38,13 +71,13 @@ Start Go backend bff
 ```
 - BFF Backend start at: http://localhost:8080
 
-### API docs 
+### API docs
 Docs are generated from `@`-annotations in `backend/bff/main.go`:
 
 ```bash
 ./go docs_backend    # build latest docs
 ```
-- API Docs hosted at: http://localhost:8080/docs 
+- API Docs hosted at: http://localhost:8080/docs
 
 ### Start Frontend
 ```bash
@@ -71,42 +104,6 @@ Uses kwok simulation: no GPU, no cloud spend
 
 ```
 
-## How it works
-
-Two planes, kept deliberately separate. The **hot path** (solid arrows) serves
-one request. The **control plane** (dashed arrows) decides, ahead of any
-request, whether a pod gets a GPU at all — it never routes traffic itself.
-Full breakdown, per-component evidence tiers, and two more detailed diagrams:
-[docs/architecture.md](docs/architecture.md).
-
-```mermaid
-flowchart TD
-    UI["React UI<br/>📄 design"] --> BFF["Chat BFF (Go)<br/>✅"]
-    BFF --> GW["Envoy Gateway<br/>✅"]
-    GW --> EPP["GIE Endpoint Picker<br/>✅<br/>scores: KV-prefix · queue depth · KV util"]
-    KV[("Redis<br/>KV-cache indexer<br/>✅")] -.-> EPP
-    EPP --> R1["vLLM replica A<br/>✅"]
-    EPP --> R2["vLLM replica B<br/>✅"]
-    R1 --> GPU[("GPU HBM<br/>paged KV cache<br/>✅")]
-    R2 --> GPU
-
-    CQ["Kueue<br/>ClusterQueue quota<br/>✅"] -.admits.-> R1
-    CQ -.admits.-> R2
-    OP["GPU Operator<br/>time-slicing · ✅"] -.enables.-> GPU
-    HPA["Autoscaler<br/>✅<br/>KV-util / queue depth,<br/>never CPU"] -.scales.-> R1
-    HPA -.scales.-> R2
-
-    linkStyle 0,1,2,4,5,6,7 stroke:#4a9,stroke-width:2px
-    linkStyle 3,8,9,10,11 stroke:#999,stroke-width:1px,stroke-dasharray: 4 3
-```
-
-**Why it's not round-robin.** The Gateway hands endpoint selection to the EPP,
-which routes each request to the replica that already holds its prompt's
-KV-cache prefix — skipping recompute (prefill) on the shared segment. Kueue,
-GPU time-slicing, and autoscaling sit entirely off that path: they decide
-*whether a replica exists and holds a GPU*, never *which replica serves this
-request*. Conflating the two is the most common mistake in stacks like this.
-
 ## The one decision that carries the repo
 
 The Gateway does not round-robin. The GIE Endpoint Picker routes on KV-cache
@@ -116,6 +113,17 @@ prefix locality. The measured effect is in
 ```bash
 make experiment
 ```
+
+**Why it's not round-robin.** The Gateway hands endpoint selection to the EPP,
+which routes each request to the replica that already holds its prompt's
+KV-cache prefix — skipping recompute (prefill) on the shared segment. 
+
+Kueue, GPU time-slicing, and autoscaling sit entirely off that path: they decide
+*whether a replica exists and holds a GPU*, never *which replica serves this
+request*. Conflating the two is the most common mistake in stacks like this.
+
+
+---
 
 ## 📁 Project Structure
 

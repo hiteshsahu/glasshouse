@@ -3,10 +3,10 @@
 apiVersion: kueue.x-k8s.io/v1beta1
 kind: ResourceFlavor
 metadata:
-  name: gpu-a10g
+  name: gpu-t4
 spec:
   nodeLabels:
-    nvidia.com/gpu.product: NVIDIA-A10G     # match your node label; T4/H100 differ
+    nvidia.com/gpu.product: NVIDIA-T4     # match your node label; A10G/H100 differ
 ---
 apiVersion: kueue.x-k8s.io/v1beta1
 kind: ClusterQueue
@@ -18,7 +18,7 @@ spec:
   resourceGroups:
     - coveredResources: ["nvidia.com/gpu", "cpu", "memory"]
       flavors:
-        - name: gpu-a10g
+        - name: gpu-t4
           resources:
             - name: "nvidia.com/gpu"
               nominalQuota: 1               # single-GPU node reality

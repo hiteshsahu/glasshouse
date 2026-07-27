@@ -49,12 +49,12 @@ disaggregated prefill/decode via NIXL. The Deployment in
 ```mermaid
 flowchart TB
     subgraph admission["Admission — gates pods, never routes a request"]
-        RF["ResourceFlavor<br/>gpu-a10g · ✅"] --> CQ["ClusterQueue<br/>quota + cohort · ✅"]
+        RF["ResourceFlavor<br/>gpu-t4 · ✅"] --> CQ["ClusterQueue<br/>quota + cohort · ✅"]
         CQ --> LQ["LocalQueue<br/>glasshouse-lq · ✅"]
     end
 
     subgraph gpu["GPU enablement"]
-        OP["NVIDIA GPU Operator<br/>✅"] --> TS["Time-slicing<br/>✅ (A10G/T4, no isolation)"]
+        OP["NVIDIA GPU Operator<br/>✅"] --> TS["Time-slicing<br/>✅ (T4, no isolation)"]
         OP -.-> MIG["MIG partitioning<br/>📄 (needs A100/H100)"]
     end
 

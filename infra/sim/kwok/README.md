@@ -30,7 +30,7 @@ kwokctl create cluster --name glasshouse-sim --runtime binary
 kwokctl --name glasshouse-sim get kubeconfig > /tmp/glasshouse-sim.kubeconfig
 export KUBECONFIG=/tmp/glasshouse-sim.kubeconfig
 
-./gen-nodes.sh 200 8 | kubectl apply -f -     # 200 virtual A10G nodes, 8 GPUs each
+./gen-nodes.sh 200 8 | kubectl apply -f -     # 200 virtual T4 nodes, 8 GPUs each
 ./measure.sh 500                              # schedule 500 GPU-requesting pods
 
 kwokctl delete cluster --name glasshouse-sim

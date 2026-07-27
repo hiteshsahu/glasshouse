@@ -17,9 +17,6 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 cd "$ROOT_DIR"
 
-# Must match Makefile's KWOK_CLUSTER default (infra/sim/kwok/).
-KWOK_CLUSTER_NAME="${KWOK_CLUSTER_NAME:-glasshouse-sim}"
-
 log() { echo -e "$@"; }
 
 # -----------------------------
@@ -235,7 +232,9 @@ function load() {
 # status is read-only and shouldn't abort the whole script on a partial
 # failure (e.g. cluster half-up) — every kubectl call below is guarded.
 function status() {
-  local cluster="$KWOK_CLUSTER_NAME"
+  # Makefile's KWOK_CLUSTER is the single source of truth — ask it instead of
+  # hardcoding a second default here. KWOK_CLUSTER_NAME still lets you override.
+  local cluster="${KWOK_CLUSTER_NAME:-$(make -s print-cluster)}"
   local kubeconfig="/tmp/${cluster}.kubeconfig"
   local ctx="kwok-${cluster}"
 

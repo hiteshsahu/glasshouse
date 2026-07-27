@@ -22,13 +22,13 @@ Every component and number in this repo carries one of three labels. Nothing imp
 
 | Layer | Component | Version | Tier |
 |---|---|---|---|
-| Orchestration | Kubernetes | 1.36 | ✅ |
+| Orchestration | Kubernetes | 1.34 | ✅ |
 | Gateway (L7) | Envoy Gateway / Istio ≥1.28 / kgateway | current | ✅ |
 | Inference routing | Gateway API Inference Extension (GIE) — InferencePool `v1`, EPP | GA (IGW chart v1.5.0) | ✅ |
 | KV-aware routing | EPP KVCacheAwareScorer + Redis KV-cache indexer | current | ✅ |
 | Serving control plane | KServe (LLMInferenceService / `llmisvc`) | v0.19 | ✅ |
 | Distributed serving | llm-d | v0.7 (CNCF Sandbox) | ✅ (single-node) / 📄 (disagg.) |
-| Engine (runnable) | vLLM (PagedAttention, continuous batching) | v0.26 | ✅ |
+| Engine (runnable) | vLLM (PagedAttention, continuous batching) | 0.x | ✅ |
 | Engine (design) | TensorRT-LLM under Triton | — | 📄 |
 | Disaggregation orchestration | NVIDIA Dynamo | — | 📄 |
 | Multi-component orchestration | NVIDIA Grove (PodClique / PodCliqueSet) | — | 📄 |
@@ -43,13 +43,13 @@ Every component and number in this repo carries one of three labels. Nothing imp
 
 ## Hardware profile
 
-| Tier | Substrate | GPU | Notes |
-|---|---|---|---|
-| ✅ Real | AWS `g5.xlarge` Spot (or `g4dn.xlarge`) — extends nvidia-superpod | A10G 24 GB (or T4 16 GB) | Single node. No MIG (neither GPU supports it). Time-slicing only. No cross-node parallelism. |
-| 🧪 Simulated | KWOK virtual cluster | none | 1k+ nodes / 8k+ virtual GPUs for control-plane scale (ghostfleet lineage). |
-| 📄 Design | Multi-node H100/H200 + NVLink + IB/RoCE/EFA | H100 80 GB × N | Disaggregated prefill/decode, MIG isolation, tensor/pipeline parallel. |
+| Tier | Substrate | GPU | Software stack | Notes |
+|---|---|---|---|---|
+| ✅ Real | AWS `g4dn.xlarge` Spot — extends nvidia-superpod | NVIDIA T4 16 GB | Ubuntu 24.04 · Driver 580 · CUDA 12.9 · Kubernetes 1.34 · vLLM 0.x | Single node. No MIG (T4 doesn't support it). Time-slicing only. No cross-node parallelism. |
+| 🧪 Simulated | KWOK virtual cluster | none | — | 1k+ nodes / 8k+ virtual GPUs for control-plane scale (ghostfleet lineage). |
+| 📄 Design | Multi-node H100/H200 + NVLink + IB/RoCE/EFA | H100 80 GB × N | — | Disaggregated prefill/decode, MIG isolation, tensor/pipeline parallel. |
 
-**Why the split matters.** MIG needs A100/H100-class silicon, so on an A10G/T4 the honest sharing story is time-slicing (no isolation — dev/bursty). Real disaggregated prefill/decode needs the KV cache to cross nodes over RDMA; on a single node you can co-locate the roles but you can't demonstrate the fabric-dependent gain. Both are marked 📄, not faked.
+**Why the split matters.** MIG needs A100/H100-class silicon, so on the T4 the honest sharing story is time-slicing (no isolation — dev/bursty). Real disaggregated prefill/decode needs the KV cache to cross nodes over RDMA; on a single node you can co-locate the roles but you can't demonstrate the fabric-dependent gain. Both are marked 📄, not faked.
 
 ---
 
@@ -100,7 +100,7 @@ DCGM Exporter → Prometheus → Grafana (gpulens) for GPU + engine metrics (TTF
 
 ## Model choice (fits the real GPU)
 
-Small model with room left for KV cache so the batching and prefix-cache effects are visible — e.g. a 1–3B model (Qwen2.5-1.5B/3B, Llama-3.2-1B/3B) on the A10G, or 7–8B at INT4/FP8 if memory allows. Goal is headroom for the KV cache, not maximum model size.
+Small model with room left for KV cache so the batching and prefix-cache effects are visible — e.g. a 1–3B model (Qwen2.5-1.5B/3B, Llama-3.2-1B/3B) on the T4, or 7–8B at INT4/FP8 if memory allows. Goal is headroom for the KV cache, not maximum model size.
 
 ---
 

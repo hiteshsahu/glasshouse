@@ -1,11 +1,18 @@
-.PHONY: build vet experiment bff docs clean deploy-hotpath deploy-controlplane sim-up sim-load sim-down
+.PHONY: build vet experiment bff docs clean deploy-hotpath deploy-controlplane sim-up sim-load sim-down print-cluster
 
+# Single source of truth for the sim's cluster name, GPU product, and GPU
+# counts — the go script queries print-cluster instead of hardcoding a second
+# default, so there's exactly one place to change these.
 KWOK_CLUSTER ?= glasshouse-sim
+KWOK_GPU_PRODUCT ?= NVIDIA-T4
 KWOK_NODES ?= 200
 KWOK_GPUS_PER_NODE ?= 8
 KWOK_PODS ?= 500
 KWOK_GPUS_PER_POD ?= 1
 KWOK_KUBECONFIG ?= /tmp/$(KWOK_CLUSTER).kubeconfig
+
+print-cluster:
+	@echo $(KWOK_CLUSTER)
 
 build:
 	go build ./...
@@ -44,7 +51,7 @@ deploy-hotpath:
 sim-up:
 	kwokctl create cluster --name $(KWOK_CLUSTER) --runtime binary
 	kwokctl --name $(KWOK_CLUSTER) get kubeconfig > $(KWOK_KUBECONFIG)
-	KUBECONFIG=$(KWOK_KUBECONFIG) ./infra/sim/kwok/gen-nodes.sh $(KWOK_NODES) $(KWOK_GPUS_PER_NODE) | \
+	KUBECONFIG=$(KWOK_KUBECONFIG) ./infra/sim/kwok/gen-nodes.sh $(KWOK_NODES) $(KWOK_GPUS_PER_NODE) $(KWOK_GPU_PRODUCT) | \
 	  KUBECONFIG=$(KWOK_KUBECONFIG) kubectl apply -f -
 
 sim-load:
