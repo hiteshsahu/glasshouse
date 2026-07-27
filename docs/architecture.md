@@ -54,7 +54,7 @@ flowchart TB
     end
 
     subgraph gpu["GPU enablement"]
-        OP["NVIDIA GPU Operator<br/>✅"] --> TS["Time-slicing<br/>✅ (T4, no isolation)"]
+        OP["NVIDIA device plugin (Helm)<br/>✅"] --> TS["Time-slicing<br/>✅ (T4, no isolation)"]
         OP -.-> MIG["MIG partitioning<br/>📄 (needs A100/H100)"]
     end
 

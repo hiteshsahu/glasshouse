@@ -34,8 +34,8 @@ Every component and number in this repo carries one of three labels. Nothing imp
 | Disaggregation orchestration  | NVIDIA Dynamo                                                                | —                     | 📄                             |
 | Multi-component orchestration | NVIDIA Grove (PodClique / PodCliqueSet)                                      | —                     | 📄                             |
 | Scheduling / quota            | Kueue (ClusterQueue, LocalQueue, ResourceFlavor, cohorts, TAS, DRA)          | v0.18.x               | ✅                              |
-| GPU enablement                | NVIDIA GPU Operator (driver, toolkit, device plugin, DCGM, NFD, MIG manager) | pin current           | ✅                              |
-| GPU sharing                   | Time-slicing (via GPU Operator / DRA)                                        | current               | ✅                              |
+| GPU enablement                | Driver + CUDA (Ansible, hand-managed) + standalone NVIDIA device plugin (Helm) — deliberately NOT GPU Operator, see ansible/README.md | driver 580 · nvdp 0.19.3 | ✅ |
+| GPU sharing                   | Time-slicing (nvdp device-plugin config, not GPU Operator) / DRA             | current               | ✅                              |
 | GPU sharing (design)          | MIG partitioning                                                             | —                     | 📄                             |
 | Observability                 | DCGM Exporter → Prometheus → Grafana                                         | current               | ✅                              |
 | Load / SLO tooling            | GuideLLM, kube-burner                                                        | current               | ✅                              |
@@ -89,7 +89,8 @@ time-slice; MIG slices are 📄.
 quota with cohorts for borrowing; LocalQueues per namespace; `waitForPodsReady` gives all-or-nothing (gang) admission
 for multi-replica pools. Gates *pods getting GPUs* — never routes a request.
 
-**GPU sharing.** GPU Operator provisions time-slicing on the real node; DRA is the forward path. MIG is 📄.
+**GPU sharing.** The standalone NVIDIA device plugin (Helm, not GPU Operator) provisions time-slicing on the real
+node via `kubernetes/controlplane/gpu-timeslicing.yaml`'s `ConfigMap`; DRA is the forward path. MIG is 📄.
 
 **Autoscaling.** Serving scales on **KV-cache utilization / queue depth** via a custom-metrics adapter — never CPU.
 Scale-to-zero trades cold-start latency for cost. Cold-start mitigation: warm checkpoint cache on local NVMe / fast RWX

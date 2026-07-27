@@ -12,6 +12,8 @@ driver_version:         "580"                # NVIDIA driver major/branch versio
 driver_package_suffix:  "-server"            # nvidia-driver-{{ driver_version }}{{ driver_package_suffix }}
 cuda_version:           "12-9"                # CUDA toolkit apt package suffix
 cuda_keyring_url: "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb"
+nvidia_device_plugin_version: "0.19.3"       # chart version == app version for nvdp/nvidia-device-plugin;
+                                              # verified against `helm search repo nvdp/nvidia-device-plugin` this session
 
 # --- Paths ---
 kubeconfig_path: "/home/ubuntu/.kube/config"

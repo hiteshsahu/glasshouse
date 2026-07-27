@@ -11,6 +11,10 @@ KWOK_PODS ?= 500
 KWOK_GPUS_PER_POD ?= 1
 KWOK_KUBECONFIG ?= /tmp/$(KWOK_CLUSTER).kubeconfig
 
+# Must match ansible/group_vars/gpu_nodes.yml's nvidia_device_plugin_version —
+# that's what installs the nvdp release this target points at a time-slicing config.
+NVDP_VERSION ?= 0.19.3
+
 print-cluster:
 	@echo $(KWOK_CLUSTER)
 
@@ -42,6 +46,10 @@ docs:
 deploy-controlplane:
 	kubectl apply -f kubernetes/controlplane/kueue.yaml
 	kubectl apply -f kubernetes/controlplane/gpu-timeslicing.yaml
+	helm repo add nvdp https://nvidia.github.io/k8s-device-plugin
+	helm upgrade nvdp nvdp/nvidia-device-plugin \
+	  --version $(NVDP_VERSION) --namespace kube-system --reuse-values \
+	  --set config.name=time-slicing-config --set config.default=t4
 
 deploy-hotpath:
 	kubectl apply -f kubernetes/hotpath/

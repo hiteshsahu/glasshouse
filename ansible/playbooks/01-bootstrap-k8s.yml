@@ -13,14 +13,27 @@
 #   1. Installs the NVIDIA driver + CUDA toolkit, reboots, verifies nvidia-smi
 #   2. Installs k3s (single-node) — Kubernetes 1.34, traefik/servicelb
 #      disabled (Glasshouse brings its own Gateway: Envoy Gateway + GIE)
-#   3. Wires containerd's nvidia RuntimeClass (standard k3s + GPU integration)
-#   4. Fetches kubeconfig to the control machine, pointed at the public IP
+#   3. Wires containerd's nvidia RuntimeClass (lets a scheduled pod USE the GPU)
+#   4. Installs Helm, then the NVIDIA k8s-device-plugin via its official chart
+#      (lets the scheduler PLACE a pod on the GPU in the first place —
+#      nvidia.com/gpu doesn't show up as allocatable without it; RuntimeClass
+#      alone is not enough). The chart, not a raw manifest, because it's what
+#      kubernetes/controlplane/gpu-timeslicing.yaml's `config.name` wiring
+#      needs later — see that file's comments.
+#   5. Fetches kubeconfig to the control machine, pointed at the public IP
 #
 # Usage:
 #   ansible-playbook playbooks/01-bootstrap-k8s.yml
 #
 # Idempotent: skips the driver/CUDA install if nvidia-smi already works, skips
-# k3s install if /usr/local/bin/k3s already exists.
+# k3s install if /usr/local/bin/k3s already exists, skips the Helm install if
+# already present, and `helm upgrade --install` is idempotent by nature.
+#
+# Deliberately NOT the full NVIDIA GPU Operator: this playbook already manages
+# the driver, CUDA, and containerd's toolkit/RuntimeClass by hand, and GPU
+# Operator's toolkit component would fight with that (it wants to own
+# containerd's config itself). The standalone device plugin only does device
+# advertisement — no overlap, no conflict.
 
 - name: Bootstrap NVIDIA driver + Kubernetes on GPU node
   hosts: gpu_nodes
@@ -192,6 +205,76 @@
         path: "{{ playbook_dir }}/../glasshouse-kubeconfig.yaml"
         regexp: '127\.0\.0\.1'
         replace: "{{ ansible_host }}"
+
+    # ------------------------------------------------------------------ #
+    # NVIDIA device plugin — without this, nvidia.com/gpu is never         #
+    # allocatable and every GPU pod (vLLM included) sits Pending forever,  #
+    # the same class of gotcha as the KWOK sim's missing `pods:` field.    #
+    # Installed via its official Helm chart (not a raw manifest) because   #
+    # the chart is what wires kubernetes/controlplane/gpu-timeslicing.yaml's #
+    # ConfigMap in later via `config.name` — a raw DaemonSet apply would   #
+    # need its own hand-built volume/sidecar wiring to do the same thing.  #
+    # ------------------------------------------------------------------ #
+
+    - name: Check whether Helm is already installed
+      command: helm version --short
+      register: helm_check
+      changed_when: false
+      failed_when: false
+
+    - name: Install Helm
+      when: helm_check.rc != 0
+      shell: |
+        set -o pipefail
+        curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+      args:
+        executable: /bin/bash
+
+    - name: Add the nvdp (NVIDIA device plugin) Helm repo
+      become_user: ubuntu
+      command: helm repo add nvdp https://nvidia.github.io/k8s-device-plugin
+      register: helm_repo_add
+      changed_when: "'has been added' in helm_repo_add.stdout"
+      failed_when: helm_repo_add.rc != 0 and 'already exists' not in helm_repo_add.stderr
+
+    - name: Update the nvdp Helm repo
+      become_user: ubuntu
+      command: helm repo update nvdp
+      changed_when: false
+
+    - name: Install/upgrade the NVIDIA device plugin
+      become_user: ubuntu
+      command: >
+        helm upgrade --install nvdp nvdp/nvidia-device-plugin
+        --version {{ nvidia_device_plugin_version }}
+        --namespace kube-system
+        --wait
+      environment:
+        KUBECONFIG: "{{ kubeconfig_path }}"
+      register: nvdp_install
+      changed_when: "'STATUS: deployed' in nvdp_install.stdout"
+
+    - name: Wait for nvidia.com/gpu to be allocatable (up to 3 min)
+      become_user: ubuntu
+      command: >
+        kubectl get nodes
+        -o jsonpath={.items[*].status.allocatable.nvidia\.com/gpu}
+      environment:
+        KUBECONFIG: "{{ kubeconfig_path }}"
+      register: gpu_alloc
+      changed_when: false
+      until: gpu_alloc.stdout | trim | length > 0
+      retries: 18
+      delay: 10
+
+    - name: Assert nvidia.com/gpu is actually allocatable
+      assert:
+        that: gpu_alloc.stdout | trim | length > 0
+        fail_msg: >-
+          nvidia.com/gpu never appeared as allocatable — check
+          `kubectl -n kube-system logs -l name=nvidia-device-plugin-ds`
+          on the node.
+        success_msg: "nvidia.com/gpu allocatable: {{ gpu_alloc.stdout | trim }}"
 
     # ------------------------------------------------------------------ #
     # Summary                                                              #

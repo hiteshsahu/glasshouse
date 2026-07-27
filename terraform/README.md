@@ -83,7 +83,10 @@ between sessions to stop paying for it.
 ## Cost
 
 `g4dn.xlarge` on-demand is roughly $0.50-0.55/hr in `us-east-1` (verify
-current pricing — it moves). Spot is typically 60-70% cheaper but can be
+current pricing — it moves). 
+
+Spot is typically 60-70% cheaper but can be
 interrupted; `spot_max_price` defaults to capping at the on-demand rate.
+
 Nothing here runs multi-AZ or keeps a NAT Gateway alive, so the Spot instance
 itself is close to the whole bill.

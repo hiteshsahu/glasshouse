@@ -26,7 +26,7 @@ flowchart TD
 
     CQ["Kueue<br/>ClusterQueue quota<br/>✅"] -.admits.-> R1
     CQ -.admits.-> R2
-    OP["GPU Operator<br/>time-slicing · ✅"] -.enables.-> GPU
+    OP["NVIDIA device plugin<br/>Helm · time-slicing · ✅"] -.enables.-> GPU
     HPA["Autoscaler<br/>✅<br/>KV-util / queue depth,<br/>never CPU"] -.scales.-> R1
     HPA -.scales.-> R2
 
@@ -186,4 +186,8 @@ make deploy-hotpath           # vLLM + InferencePool + Gateway
 
 🧪 Modeled — see [infra/sim/kwok/README.md](infra/sim/kwok/README.md) for the caveat on what this number does and doesn't prove.
 
-*© 2026 [Hitesh Kumar Sahu](https://hiteshsahu.com) · Apache 2.0*
+----
+
+## License
+*© 2026 [Hitesh Kumar Sahu](https://hiteshsahu.com) · Licensed
+under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)*

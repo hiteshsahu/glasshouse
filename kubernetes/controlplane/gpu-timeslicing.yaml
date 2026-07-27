@@ -1,16 +1,24 @@
-# GPU sharing via time-slicing (GPU Operator). The T4 does NOT support MIG, so
+# GPU sharing via time-slicing, through the standalone nvdp/nvidia-device-plugin
+# Helm release (installed by ansible/playbooks/01-bootstrap-k8s.yml) — NOT
+# GPU Operator's ClusterPolicy, which this repo doesn't install (see that
+# playbook's header comment for why). The T4 does NOT support MIG, so
 # time-slicing is the honest sharing story on this hardware (no isolation —
 # dev/bursty). MIG is a design-tier proposal (needs A100/H100). DRA is the
 # forward path.
 #
-# After applying, patch the ClusterPolicy to use this config:
-#   kubectl patch clusterpolicy cluster-policy -n gpu-operator --type merge \
-#     -p '{"spec":{"devicePlugin":{"config":{"name":"time-slicing-config","default":"t4"}}}}'
+# This ConfigMap must exist in the SAME namespace as the nvdp release
+# (kube-system) for the volume mount below to resolve. After applying it,
+# point the device plugin at it — this triggers a rollout that picks up the
+# new config:
+#
+#   helm upgrade nvdp nvdp/nvidia-device-plugin \
+#     --version 0.19.3 --namespace kube-system --reuse-values \
+#     --set config.name=time-slicing-config --set config.default=t4
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: time-slicing-config
-  namespace: gpu-operator
+  namespace: kube-system
 data:
   t4: |
     version: v1
