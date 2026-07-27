@@ -1,0 +1,39 @@
+---
+# Copyright 2026 Hitesh Kumar Sahu — https://hiteshsahu.com
+# SPDX-License-Identifier: Apache-2.0
+
+# AWS EC2 dynamic inventory
+# Requires: pip install boto3 botocore  +  collection amazon.aws
+# Usage: ansible-inventory -i inventory/aws_ec2.yml --list
+
+# Picks up all running instances tagged Project=glasshouse.
+# The GPU node ends up in the "gpu_nodes" group.
+
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - us-east-1
+
+filters:
+  tag:Project: glasshouse
+  instance-state-name: running
+
+# Use the public IP as the SSH target.
+hostnames:
+  - ip-address
+  - dns-name
+
+compose:
+  ansible_host: public_ip_address
+
+# Automatically group by tag value.
+keyed_groups:
+  - key: tags.get('Environment', 'unknown')
+    prefix: env
+  - key: tags.get('Name', 'unnamed')
+    prefix: ''
+    separator: ''
+
+# All instances in this project go into gpu_nodes.
+groups:
+  gpu_nodes: "'glasshouse' in tags.get('Project', '')"

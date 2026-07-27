@@ -19,6 +19,10 @@ spec:
     metadata:
       labels:
         app: vllm-glasshouse          # InferencePool selects on this label
+      annotations:
+        prometheus.io/scrape: "true"  # vLLM's own /metrics — see kubernetes/observability/
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
     spec:
       containers:
         - name: vllm
@@ -48,9 +52,14 @@ kind: Service
 metadata:
   name: vllm-glasshouse-rr              # plain round-robin Service = the baseline
   namespace: glasshouse
+  labels:
+    app: vllm-glasshouse                # matched by the ServiceMonitor's selector
+                                         # (that's the Service's own labels, not
+                                         # spec.selector below — different fields)
 spec:
   selector:
     app: vllm-glasshouse
   ports:
-    - port: 80
+    - name: http                     # named so the ServiceMonitor can reference it
+      port: 80
       targetPort: 8000

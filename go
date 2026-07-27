@@ -290,7 +290,7 @@ print(sum(int(n['status'].get('allocatable', {}).get('nvidia.com/gpu', 0)) for n
   fi
 
   echo ""
-  echo "📊 Observability: not wired yet — infra/deploy/observability/ is a placeholder."
+  echo "📊 Observability: not part of this sim — kubernetes/observability/ (DCGM/Prometheus/Grafana) targets the real GPU node, not KWOK's fake ones."
 }
 
 # -----------------------------

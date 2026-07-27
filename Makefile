@@ -1,4 +1,4 @@
-.PHONY: build vet experiment bff docs clean deploy-hotpath deploy-controlplane sim-up sim-load sim-down print-cluster
+.PHONY: build vet experiment bff docs clean deploy-hotpath deploy-controlplane deploy-observability sim-up sim-load sim-down print-cluster
 
 # Single source of truth for the sim's cluster name, GPU product, and GPU
 # counts — the go script queries print-cluster instead of hardcoding a second
@@ -40,12 +40,30 @@ docs:
 	swag init -d backend/bff -g main.go -o backend/bff/docs --outputTypes json,yaml -q
 
 deploy-controlplane:
-	kubectl apply -f infra/deploy/controlplane/kueue.yaml
-	kubectl apply -f infra/deploy/controlplane/gpu-timeslicing.yaml
+	kubectl apply -f kubernetes/controlplane/kueue.yaml
+	kubectl apply -f kubernetes/controlplane/gpu-timeslicing.yaml
 
 deploy-hotpath:
-	kubectl apply -f infra/deploy/hotpath/
+	kubectl apply -f kubernetes/hotpath/
 
+# Order matters: the namespace, then kube-prometheus-stack (registers the
+# ServiceMonitor CRD), then dcgm-exporter and the vLLM ServiceMonitor which
+# both depend on that CRD existing. See kubernetes/observability/README.md.
+deploy-observability:
+	kubectl apply -f kubernetes/observability/00-namespace.yaml
+	helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+	helm repo add gpu-helm-charts https://nvidia.github.io/dcgm-exporter/helm-charts
+	helm repo update
+	helm install prometheus prometheus-community/kube-prometheus-stack \
+	  --namespace monitoring --version 58.7.2 \
+	  -f kubernetes/observability/prometheus/values.yaml --wait --timeout=10m
+	helm install dcgm-exporter gpu-helm-charts/dcgm-exporter \
+	  --namespace monitoring --version 4.8.2 \
+	  -f kubernetes/observability/dcgm-exporter/values.yaml --wait
+	kubectl apply -f kubernetes/observability/vllm-servicemonitor.yaml
+	kubectl create configmap glasshouse-inference-dashboard -n monitoring \
+	  --from-file=glasshouse-inference.json=kubernetes/observability/grafana/dashboards/glasshouse-inference.json \
+	  --dry-run=client -o yaml | kubectl label -f - --local -o yaml grafana_dashboard=1 | kubectl apply -f -
 
 # 🧪 KWOK control-plane scale sim (no GPU, no cloud spend). See infra/sim/kwok/README.md.
 sim-up:

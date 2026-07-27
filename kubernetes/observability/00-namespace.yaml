@@ -1,0 +1,9 @@
+# Separate from the `glasshouse` namespace (kubernetes/hotpath/00-namespace.yaml)
+# on purpose: observability isn't gated by Kueue and isn't part of the request
+# hot path — same reasoning as controlplane/ being its own thing.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    app.kubernetes.io/part-of: glasshouse

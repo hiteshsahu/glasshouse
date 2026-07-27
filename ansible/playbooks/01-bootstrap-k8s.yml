@@ -1,0 +1,210 @@
+---
+# Copyright 2026 Hitesh Kumar Sahu — https://hiteshsahu.com
+# SPDX-License-Identifier: Apache-2.0
+
+# Playbook 01 — Bootstrap NVIDIA driver + Kubernetes on the GPU node
+#
+# Unlike nvidia-superpod, terraform/ here ships no cloud-init bootstrap
+# at all — the driver install lives in this playbook instead, so it's
+# idempotent and re-runnable (and the required reboot is handled by Ansible's
+# own reboot module, not a hand-rolled cloud-init two-phase hack).
+#
+# What it does:
+#   1. Installs the NVIDIA driver + CUDA toolkit, reboots, verifies nvidia-smi
+#   2. Installs k3s (single-node) — Kubernetes 1.34, traefik/servicelb
+#      disabled (Glasshouse brings its own Gateway: Envoy Gateway + GIE)
+#   3. Wires containerd's nvidia RuntimeClass (standard k3s + GPU integration)
+#   4. Fetches kubeconfig to the control machine, pointed at the public IP
+#
+# Usage:
+#   ansible-playbook playbooks/01-bootstrap-k8s.yml
+#
+# Idempotent: skips the driver/CUDA install if nvidia-smi already works, skips
+# k3s install if /usr/local/bin/k3s already exists.
+
+- name: Bootstrap NVIDIA driver + Kubernetes on GPU node
+  hosts: gpu_nodes
+  become: true
+
+  vars_files:
+    - ../group_vars/gpu_nodes.yml
+
+  tasks:
+
+    # ------------------------------------------------------------------ #
+    # Pre-flight                                                          #
+    # ------------------------------------------------------------------ #
+
+    - name: Check whether the NVIDIA driver is already loaded
+      command: nvidia-smi --query-gpu=name --format=csv,noheader
+      register: gpu_check
+      changed_when: false
+      failed_when: false
+
+    - name: Show detected GPU (or lack of one)
+      debug:
+        msg: "{{ gpu_check.stdout | trim if gpu_check.rc == 0 else 'No GPU driver loaded yet' }}"
+
+    # ------------------------------------------------------------------ #
+    # NVIDIA driver + CUDA toolkit                                        #
+    # ------------------------------------------------------------------ #
+
+    - name: Install NVIDIA driver + CUDA toolkit
+      when: gpu_check.rc != 0
+      block:
+
+        - name: Install build prerequisites
+          apt:
+            name:
+              - build-essential
+              - "linux-headers-{{ ansible_kernel }}"
+              - curl
+              - ca-certificates
+              - gnupg
+            state: present
+            update_cache: true
+
+        - name: Download NVIDIA cuda-keyring package (adds NVIDIA's apt repo)
+          get_url:
+            url: "{{ cuda_keyring_url }}"
+            dest: /tmp/cuda-keyring.deb
+            mode: "0644"
+
+        - name: Install cuda-keyring
+          apt:
+            deb: /tmp/cuda-keyring.deb
+
+        - name: Install NVIDIA driver + CUDA toolkit
+          apt:
+            name:
+              - "nvidia-driver-{{ driver_version }}{{ driver_package_suffix }}"
+              - "cuda-toolkit-{{ cuda_version }}"
+            state: present
+            update_cache: true
+          register: driver_install
+
+        - name: Reboot to load the NVIDIA driver kernel module
+          reboot:
+            reboot_timeout: 300
+            post_reboot_delay: 30
+            test_command: nvidia-smi
+          when: driver_install.changed
+
+        - name: Verify the NVIDIA driver actually loaded
+          command: nvidia-smi --query-gpu=name --format=csv,noheader
+          changed_when: false
+
+    # ------------------------------------------------------------------ #
+    # k3s (single-node)                                                   #
+    # ------------------------------------------------------------------ #
+
+    - name: Install nvidia-container-toolkit
+      apt:
+        name: nvidia-container-toolkit
+        state: present
+        update_cache: true
+
+    - name: Check whether k3s is already installed
+      stat:
+        path: /usr/local/bin/k3s
+      register: k3s_bin
+
+    # get.k3s.io is the officially documented install method (curl | sh) —
+    # there isn't a get_url/package equivalent, since the script itself
+    # detects the architecture and installs the systemd unit.
+    - name: Install k3s (no traefik/servicelb — Glasshouse brings its own Gateway)
+      when: not k3s_bin.stat.exists
+      shell: >
+        set -o pipefail &&
+        curl -sfL https://get.k3s.io | sh -s - server
+        --disable traefik
+        --disable servicelb
+        --write-kubeconfig-mode 644
+      args:
+        executable: /bin/bash
+      environment:
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+
+    # ------------------------------------------------------------------ #
+    # containerd nvidia RuntimeClass                                      #
+    # ------------------------------------------------------------------ #
+
+    - name: Ensure the containerd config directory exists
+      file:
+        path: /var/lib/rancher/k3s/agent/etc/containerd
+        state: directory
+        mode: "0755"
+
+    - name: Install the containerd nvidia RuntimeClass template
+      copy:
+        dest: /var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl
+        mode: "0644"
+        content: |
+          [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.nvidia]
+            runtime_type = "io.containerd.runc.v2"
+            [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.nvidia.options]
+              BinaryName = "/usr/bin/nvidia-container-runtime"
+      register: containerd_config
+
+    - name: Restart k3s to pick up the containerd config
+      systemd:
+        name: k3s
+        state: restarted
+      when: containerd_config.changed
+
+    # ------------------------------------------------------------------ #
+    # kubeconfig                                                          #
+    # ------------------------------------------------------------------ #
+
+    - name: Wait for the Kubernetes API to be ready
+      wait_for:
+        port: 6443
+        host: 127.0.0.1
+        timeout: 120
+
+    - name: Create .kube directory for ubuntu
+      file:
+        path: /home/ubuntu/.kube
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+
+    - name: Copy k3s kubeconfig to ubuntu home
+      copy:
+        src: /etc/rancher/k3s/k3s.yaml
+        dest: "{{ kubeconfig_path }}"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+        remote_src: true
+
+    - name: Fetch kubeconfig to the control machine
+      fetch:
+        src: /etc/rancher/k3s/k3s.yaml
+        dest: "{{ playbook_dir }}/../glasshouse-kubeconfig.yaml"
+        flat: true
+
+    - name: Point the fetched kubeconfig at this host's public IP instead of localhost
+      become: false
+      delegate_to: localhost
+      replace:
+        path: "{{ playbook_dir }}/../glasshouse-kubeconfig.yaml"
+        regexp: '127\.0\.0\.1'
+        replace: "{{ ansible_host }}"
+
+    # ------------------------------------------------------------------ #
+    # Summary                                                              #
+    # ------------------------------------------------------------------ #
+
+    - name: Show node status
+      become_user: ubuntu
+      command: kubectl get nodes -o wide
+      environment:
+        KUBECONFIG: "{{ kubeconfig_path }}"
+      register: nodes_out
+      changed_when: false
+
+    - name: Print node status
+      debug:
+        msg: "{{ nodes_out.stdout_lines }}"

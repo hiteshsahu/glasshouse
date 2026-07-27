@@ -1,0 +1,128 @@
+---
+# Copyright 2026 Hitesh Kumar Sahu — https://hiteshsahu.com
+# SPDX-License-Identifier: Apache-2.0
+
+# Playbook 03 — Validate the GPU node bootstrap
+#
+# Checks every layer this playbook set is responsible for and prints a
+# pass/fail summary:
+#   [1] GPU hardware  — nvidia-smi returns a GPU name
+#   [2] CUDA toolkit  — nvcc is on PATH and reports a version
+#   [3] Kubernetes    — node is Ready
+#   [4] GPU resource  — nvidia.com/gpu is in allocatable
+#
+# Deliberately does NOT check GPU Operator / observability / Triton — none of
+# that is deployed by this playbook set. Those live in ../deploy/ (plain
+# kubectl-apply manifests) or are 📄 design-tier, not run — see docs/SPEC.md.
+#
+# Usage:
+#   ansible-playbook playbooks/03-validate.yml
+
+- name: Validate GPU node bootstrap
+  hosts: gpu_nodes
+  become: false
+
+  vars_files:
+    - ../group_vars/gpu_nodes.yml
+
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+
+  vars:
+    checks: []
+
+  tasks:
+
+    # ------------------------------------------------------------------ #
+    # [1] GPU hardware                                                     #
+    # ------------------------------------------------------------------ #
+
+    - name: "[1] nvidia-smi"
+      become: true
+      command: >
+        nvidia-smi
+        --query-gpu=name,driver_version,memory.total,temperature.gpu,power.draw
+        --format=csv,noheader
+      register: smi
+      changed_when: false
+      failed_when: false
+
+    - name: Record GPU check
+      set_fact:
+        checks: >-
+          {{ checks + [{'check': 'GPU hardware (nvidia-smi)',
+             'result': 'PASS' if smi.rc == 0 else 'FAIL',
+             'detail': smi.stdout | trim}] }}
+
+    # ------------------------------------------------------------------ #
+    # [2] CUDA toolkit                                                     #
+    # ------------------------------------------------------------------ #
+
+    - name: "[2] nvcc version"
+      become: true
+      command: nvcc --version
+      register: nvcc
+      changed_when: false
+      failed_when: false
+
+    - name: Record CUDA check
+      set_fact:
+        checks: >-
+          {{ checks + [{'check': 'CUDA toolkit (nvcc)',
+             'result': 'PASS' if nvcc.rc == 0 else 'FAIL',
+             'detail': nvcc.stdout_lines[-1] | default('not found') | trim}] }}
+
+    # ------------------------------------------------------------------ #
+    # [3] Kubernetes node ready                                            #
+    # ------------------------------------------------------------------ #
+
+    - name: "[3] Node Ready status"
+      command: >
+        kubectl get nodes {{ ansible_hostname }}
+        -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}'
+      register: node_ready
+      changed_when: false
+      failed_when: false
+
+    - name: Record node check
+      set_fact:
+        checks: >-
+          {{ checks + [{'check': 'Kubernetes node Ready',
+             'result': 'PASS' if node_ready.stdout == 'True' else 'FAIL',
+             'detail': 'status=' + (node_ready.stdout | default('unknown'))}] }}
+
+    # ------------------------------------------------------------------ #
+    # [4] GPU allocatable resource                                         #
+    # ------------------------------------------------------------------ #
+
+    - name: "[4] nvidia.com/gpu allocatable"
+      command: >
+        kubectl get nodes
+        -o jsonpath='{.items[*].status.allocatable.nvidia\.com/gpu}'
+      register: gpu_alloc
+      changed_when: false
+      failed_when: false
+
+    - name: Record GPU resource check
+      set_fact:
+        checks: >-
+          {{ checks + [{'check': 'nvidia.com/gpu allocatable',
+             'result': 'PASS' if (gpu_alloc.stdout | trim | int(default=0)) > 0 else 'FAIL',
+             'detail': 'count=' + (gpu_alloc.stdout | trim | default('0'))}] }}
+
+    # ------------------------------------------------------------------ #
+    # Summary                                                              #
+    # ------------------------------------------------------------------ #
+
+    - name: Print validation summary
+      debug:
+        msg: "{{ item.result }} | {{ item.check }} | {{ item.detail | truncate(60, True) }}"
+      loop: "{{ checks }}"
+
+    - name: Fail playbook if any check failed
+      assert:
+        that: checks | selectattr('result', 'equalto', 'FAIL') | list | length == 0
+        fail_msg: >-
+          {{ checks | selectattr('result', 'equalto', 'FAIL') | map(attribute='check') | list | join(', ') }}
+          failed. See summary above.
+        success_msg: "All checks passed."

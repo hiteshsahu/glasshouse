@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is gitignored —
+# never commit real CIDR restrictions or account-specific values here.
+
+key_name = "glasshouse-dev" # aws ec2 create-key-pair --key-name glasshouse-dev
+
+# Tighten these to your own IP before applying. Find it: curl -s ifconfig.me
+ssh_cidr_blocks   = ["YOUR_IP/32"]
+admin_cidr_blocks = ["YOUR_IP/32"]

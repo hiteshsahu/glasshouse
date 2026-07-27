@@ -26,6 +26,20 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Terraform (terraform/)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+
+# Ansible (ansible/) — real IP/key material, and the kubeconfig it fetches
+ansible/inventory/hosts.yml
+ansible/glasshouse-kubeconfig.yaml
+*.retry
+
 # Environments / secrets
 .env
 .env.local

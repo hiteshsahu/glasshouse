@@ -138,11 +138,20 @@ request*. Conflating the two is the most common mistake in stacks like this.
 ├── experiments/
 │   └── prefix-routing/   # ✅ TTFT harness: round-robin vs KV-aware (+ mock replicas)
 │
+├── terraform/            # 📄 provisions the bare GPU node — g4dn.xlarge Spot instance
+│   └── modules/          # vpc, gpu-node (flat root config, no environments/ wrapper)
+│
+├── ansible/              # 📄 configures it — NVIDIA driver/CUDA, single-node k3s
+│   ├── playbooks/        # 01-bootstrap-k8s, 02-upgrade-driver, 03-validate
+│   ├── inventory/
+│   └── group_vars/
+│
+├── kubernetes/
+│   ├── hotpath/          # vLLM · InferencePool+EPP · Gateway · Redis KV indexer
+│   ├── controlplane/     # Kueue · GPU time-slicing        (off the request path)
+│   └── observability/    # 📄 DCGM · kube-prometheus-stack · vLLM ServiceMonitor · Grafana dashboard
+│
 ├── infra/
-│   ├── deploy/
-│   │   ├── hotpath/      # vLLM · InferencePool+EPP · Gateway · Redis KV indexer
-│   │   ├── controlplane/ # Kueue · GPU time-slicing        (off the request path)
-│   │   └── observability/# DCGM → Prometheus → Grafana                 (planned)
 │   └── sim/
 │       └── kwok/         # 🧪 control-plane scale sim — gen-nodes/workload, measure.sh, CL2 config
 │
@@ -157,15 +166,23 @@ request*. Conflating the two is the most common mistake in stacks like this.
 └── LICENSE
 ```
 
+`terraform/`, `ansible/`, and `kubernetes/` deliberately match the folder structure of
+`Nvidia-Super-Pod` (a sibling project) — same conventions, same shape, so either repo is
+navigable if you know the other. `infra/sim/` has no analog there, so it stays put.
+
 ## Run the full hot path (needs a GPU node)
+
+No GPU node yet? **[terraform/](terraform/)** provisions the bare instance
+(AWS `g4dn.xlarge` Spot, T4 16GB) and **[ansible/](ansible/)** configures it
+(NVIDIA driver/CUDA, single-node k3s 1.34) — both 📄 written and validated
+(`terraform fmt`/`validate` and `ansible-lint` all pass), neither applied against real
+hardware; see those READMEs for the honest breakdown and cost estimate before running them.
 
 ```bash
 make deploy-controlplane      # Kueue quota + GPU time-slicing
 make deploy-hotpath           # vLLM + InferencePool + Gateway
-# install the EPP via the IGW helm chart — see infra/deploy/hotpath/20-inferencepool.yaml
+# install the EPP via the IGW helm chart — see kubernetes/hotpath/20-inferencepool.yaml
 ```
-
-
 
 🧪 Modeled — see [infra/sim/kwok/README.md](infra/sim/kwok/README.md) for the caveat on what this number does and doesn't prove.
 

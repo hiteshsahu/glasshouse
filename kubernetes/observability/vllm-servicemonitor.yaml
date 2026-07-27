@@ -1,0 +1,25 @@
+# Wires vLLM's own /metrics (TTFT, ITL, KV-cache utilization, running/waiting
+# request counts) into Prometheus. Targets the existing round-robin baseline
+# Service in kubernetes/hotpath/10-vllm.yaml — same pods the InferencePool
+# selects, this is just observability, it doesn't touch routing.
+#
+# Requires the ServiceMonitor CRD, installed by kube-prometheus-stack — apply
+# this AFTER `helm install prometheus ...`, not before.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: vllm-glasshouse
+  namespace: monitoring
+  labels:
+    release: prometheus   # must match the kube-prometheus-stack release name
+spec:
+  namespaceSelector:
+    matchNames:
+      - glasshouse
+  selector:
+    matchLabels:
+      app: vllm-glasshouse
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

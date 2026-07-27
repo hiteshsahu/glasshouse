@@ -1,0 +1,17 @@
+---
+# Copyright 2026 Hitesh Kumar Sahu — https://hiteshsahu.com
+# SPDX-License-Identifier: Apache-2.0
+
+# Shared variables for all GPU nodes.
+# Version pins here must stay in sync with docs/SPEC.md.
+
+# --- Software versions ---
+k3s_version:            "v1.34.1+k3s1"       # Kubernetes 1.34 — verify against
+                                              # https://github.com/k3s-io/k3s/releases
+driver_version:         "580"                # NVIDIA driver major/branch version
+driver_package_suffix:  "-server"            # nvidia-driver-{{ driver_version }}{{ driver_package_suffix }}
+cuda_version:           "12-9"                # CUDA toolkit apt package suffix
+cuda_keyring_url: "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb"
+
+# --- Paths ---
+kubeconfig_path: "/home/ubuntu/.kube/config"

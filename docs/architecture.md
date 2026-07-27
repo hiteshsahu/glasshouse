@@ -38,10 +38,10 @@ prefill on the shared segment. Measured effect:
 [experiments/prefix-routing/](../experiments/prefix-routing/).
 
 **KServe + llm-d** (✅ single-node / 📄 disaggregated) sit between the
-InferencePool and the raw `vllm/vllm-openai` containers in `infra/deploy/hotpath/` —
+InferencePool and the raw `vllm/vllm-openai` containers in `kubernetes/hotpath/` —
 owning lifecycle, autoscaling, scale-to-zero, and canary, and (at scale)
 disaggregated prefill/decode via NIXL. The Deployment in
-`infra/deploy/hotpath/10-vllm.yaml` is the verifiable stand-in used here; swap in an
+`kubernetes/hotpath/10-vllm.yaml` is the verifiable stand-in used here; swap in an
 `LLMInferenceService` once the managed path is wired.
 
 ## Control plane (off the hot path)

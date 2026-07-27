@@ -1,0 +1,64 @@
+# NVIDIA DCGM Exporter — Helm Values
+# Chart : gpu-helm-charts/dcgm-exporter (NOT helm.ngc.nvidia.com/nvidia — that
+#         repo no longer carries this chart; verified via `helm search repo`
+#         this session)
+# Docs  : https://github.com/NVIDIA/dcgm-exporter
+#
+# Install:
+#   helm repo add gpu-helm-charts https://nvidia.github.io/dcgm-exporter/helm-charts
+#   helm repo update
+#   helm install dcgm-exporter gpu-helm-charts/dcgm-exporter \
+#     --namespace monitoring \
+#     --version 4.8.2 \
+#     -f kubernetes/observability/dcgm-exporter/values.yaml
+#
+# Values below were checked with `helm template` against 4.8.2's real schema.
+# No `arguments`/metrics-collector override — the chart's default
+# /etc/dcgm-exporter/default-counters.csv already includes GPU util, frame
+# buffer used/free, temp, and power, which is what the dashboard in
+# ../grafana/dashboards/glasshouse-inference.json actually reads.
+
+serviceAccount:
+  create: true
+  annotations: {}
+
+image:
+  repository: nvcr.io/nvidia/k8s/dcgm-exporter
+  tag: 4.5.3-4.8.2-distroless
+  pullPolicy: IfNotPresent
+
+# Scrape interval — 15 s balances freshness vs. cardinality.
+serviceMonitor:
+  enabled: true
+  interval: 15s
+  honorLabels: false
+  # Must match the release name used for kube-prometheus-stack.
+  additionalLabels:
+    release: prometheus
+
+service:
+  type: ClusterIP
+  port: 9400
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9400"
+  prometheus.io/path: "/metrics"
+
+# Run on the GPU node only. On a single-node cluster this only matters once
+# there's more than one node — label it anyway, see this dir's README.
+tolerations:
+  - key: nvidia.com/gpu
+    operator: Exists
+    effect: NoSchedule
+
+nodeSelector:
+  nvidia.com/gpu.present: "true"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

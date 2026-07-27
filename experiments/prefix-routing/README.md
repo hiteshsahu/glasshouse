@@ -56,7 +56,7 @@ in `gateway` mode.
 ## Run it for real (✅, needs the cluster)
 
 1. Deploy two vLLM replicas with `--enable-prefix-caching` and the InferencePool
-   + EPP (`infra/deploy/hotpath/`).
+   + EPP (`kubernetes/hotpath/`).
 2. Baseline: point `--gateway` at a plain round-robin `Service` over the replicas.
 3. KV-aware: point `--gateway` at the Inference Gateway (EPP-backed).
 

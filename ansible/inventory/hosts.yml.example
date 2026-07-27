@@ -1,0 +1,17 @@
+---
+# Copyright 2026 Hitesh Kumar Sahu — https://hiteshsahu.com
+# SPDX-License-Identifier: Apache-2.0
+
+# Static fallback inventory. Copy to hosts.yml and fill in the IP — or just
+# run `terraform apply` in ../terraform/environments/dev, which writes
+# inventory/hosts.yml directly (see local_file.ansible_inventory there).
+# hosts.yml itself is gitignored (real IP); this .example stays tracked.
+
+all:
+  children:
+    gpu_nodes:
+      hosts:
+        glasshouse-node-01:
+          ansible_host: "REPLACE_WITH_PUBLIC_IP"
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/glasshouse-dev.pem
