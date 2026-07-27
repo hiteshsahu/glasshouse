@@ -5,7 +5,8 @@
 > distinguishing which components are measured on real hardware (✅), which are
 > simulated (🧪), and which are design proposals (📄).
 
-See **[SPEC.md](SPEC.md)** for the versioned component/hardware matrix.
+See **[SPEC.md](SPEC.md)** for the versioned component/hardware matrix and
+**[docs/architecture.md](docs/architecture.md)** for the hot-path / control-plane diagrams.
 
 ## The one decision that carries the repo
 
