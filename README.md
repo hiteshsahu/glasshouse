@@ -1,17 +1,16 @@
 ## Glass House ☸️
 
-> Glasshouse demonstrates how production LLM inference works on Kubernetes,
-> separating the request-serving path from the control plane.
+> A transparent, see-through production LLM inference Kubernetes control plane.
 
 ![](./docs/img/screenshot/cover.png)
 
 ## How it works
 
-Two planes, kept deliberately separate. The **hot path** (solid arrows) serves
-one request. The **cntrol plane** (dashed arrows) decides, ahead of any
+Two planes, kept deliberately separate. 
+
+1. The **hot path** (solid arrows) serves one request.
+2. The ** control plane** (dashed arrows) decides, ahead of any
 request, whether a pod gets a GPU at all — it never routes traffic itself.
-Full breakdown, per-component evidence tiers, and two more detailed diagrams:
-[docs/architecture.md](docs/architecture.md).
 
 ```mermaid
 flowchart TD
@@ -35,7 +34,8 @@ flowchart TD
 ```
 
 
-See
+Full breakdown, per-component evidence tiers, and two more detailed diagrams:
+[docs/architecture.md](docs/architecture.md).
 - **[docs/SPEC.md](docs/SPEC.md)** for the versioned component/hardware matrix and
 - **[docs/architecture.md](docs/architecture.md)** for the hot-path / control-plane diagrams.
 
