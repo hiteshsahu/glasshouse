@@ -46,7 +46,7 @@ See
 ### ⚙️ Install dependencies
 
 ```bash
-# go mod download + npm install (frontend skipped, doesn't exist yet)
+# go mod download (backend) + npm install (frontend)
 ./go setup                     
 
 # sanity-check go/kubectl/kwokctl are present
@@ -57,7 +57,7 @@ check_tools will check:
 - Go 1.22+ (backend),
 - `kubectl`: control-plane real
 - `kwokctl`: control plane simulation
--  Node/npm (frontend — not yet in the repo).
+- Node/npm (frontend).
 
 ### ▶️ Run
 
@@ -80,10 +80,15 @@ Docs are generated from `@`-annotations in `backend/bff/main.go`:
 - API Docs hosted at: http://localhost:8080/docs
 
 ### Start Frontend
+React UI (MUI) — animates the request down the hot path, gradient-glowing
+per step; shows an honest amber "DEMO" state instead of pretending to be
+real when the upstream isn't reachable.
+
 ```bash
-# Vite dev server on :5173, proxies to the BFF (once frontend/ exists)
-./go frontend   
+# Vite dev server on :5173, proxies /v1 to the BFF on :8080
+./go frontend
 ```
+- Frontend at: http://localhost:5173
 
 ---
 
@@ -133,7 +138,8 @@ request*. Conflating the two is the most common mistake in stacks like this.
 ├── backend/
 │   └── bff/              # OpenAI-compatible streaming BFF (Go) — cmd/bff
 │
-├── frontend/             # React UI (not yet in the repo — see Quickstart)
+├── frontend/             # React + MUI — animated hot-path visualizer, demo/real state
+│   └── src/              # App.jsx, components/{ChatPanel,InferencePipeline}.jsx, api.js
 │
 ├── experiments/
 │   └── prefix-routing/   # ✅ TTFT harness: round-robin vs KV-aware (+ mock replicas)
@@ -141,7 +147,7 @@ request*. Conflating the two is the most common mistake in stacks like this.
 ├── terraform/            # 📄 provisions the bare GPU node — g4dn.xlarge Spot instance
 │   └── modules/          # vpc, gpu-node (flat root config, no environments/ wrapper)
 │
-├── ansible/              # 📄 configures it — NVIDIA driver/CUDA, single-node k3s
+├── ansible/              # 📄 configures it — NVIDIA driver/CUDA, single-node k3s, device plugin (Helm)
 │   ├── playbooks/        # 01-bootstrap-k8s, 02-upgrade-driver, 03-validate
 │   ├── inventory/
 │   └── group_vars/
@@ -174,12 +180,23 @@ navigable if you know the other. `infra/sim/` has no analog there, so it stays p
 
 No GPU node yet? **[terraform/](terraform/)** provisions the bare instance
 (AWS `g4dn.xlarge` Spot, T4 16GB) and **[ansible/](ansible/)** configures it
-(NVIDIA driver/CUDA, single-node k3s 1.34) — both 📄 written and validated
-(`terraform fmt`/`validate` and `ansible-lint` all pass), neither applied against real
-hardware; see those READMEs for the honest breakdown and cost estimate before running them.
+(NVIDIA driver/CUDA, single-node k3s 1.34, plus the NVIDIA device plugin via
+Helm — the piece that actually makes `nvidia.com/gpu` schedulable; the
+containerd RuntimeClass alone only lets an already-scheduled pod *use* the
+GPU) — both 📄 written and validated (`terraform fmt`/`validate` and
+`ansible-lint` all pass, `helm template` confirmed against the real charts),
+neither applied against real hardware; see those READMEs for the honest
+breakdown and cost estimate before running them.
+
+Deliberately no GPU Operator here — Ansible already manages the driver, CUDA,
+and containerd's toolkit/RuntimeClass by hand, and GPU Operator's own toolkit
+component would fight that. Time-slicing goes through the same standalone
+device plugin instead: `kubernetes/controlplane/gpu-timeslicing.yaml` ships
+just a `ConfigMap`; `make deploy-controlplane` also runs the `helm upgrade`
+that points the plugin at it.
 
 ```bash
-make deploy-controlplane      # Kueue quota + GPU time-slicing
+make deploy-controlplane      # Kueue quota + GPU time-slicing (via the nvdp device plugin)
 make deploy-hotpath           # vLLM + InferencePool + Gateway
 # install the EPP via the IGW helm chart — see kubernetes/hotpath/20-inferencepool.yaml
 ```
